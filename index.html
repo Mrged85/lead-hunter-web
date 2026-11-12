@@ -40,6 +40,7 @@ tr.linha.ativa td{background:#E3F6FA}
 .falta{color:#A9B4C2;font-style:italic}
 .pill{display:inline-block;font-size:11px;font-weight:600;padding:3px 8px;border-radius:20px;background:#EEF3FA;white-space:nowrap}
 .pill.novo{background:#EEF3FA}.pill.pronto{background:#DFF6FA;color:#0C6F80}.pill.enviado{background:#FFF3D6;color:#7A5600}.pill.respondeu{background:#DDF5EA;color:#0F6B46}.pill.descartado{background:#F2E1DE;color:#8A2B20}
+button.perigo{color:#8A2B20;border-color:#E3C2BD}button.perigo:hover:not(:disabled){background:#F2E1DE}
 .vazio{padding:40px;text-align:center;color:var(--muted);background:#fff;border-radius:10px}
 #painel{position:fixed;top:0;right:0;height:100vh;width:min(480px,100vw);background:#fff;box-shadow:-8px 0 30px rgba(13,26,43,.18);transform:translateX(105%);transition:transform .2s;display:flex;flex-direction:column;z-index:10}
 #painel.aberto{transform:none}
@@ -78,12 +79,12 @@ tr.linha.ativa td{background:#E3F6FA}
     <input id="pesquisa" placeholder="Procurar empresa, decisor, concelho...">
     <select id="f-estado-filtro">
       <option value="por-contactar">Por contactar</option>
-      <option value="todos">Todas</option>
+      <option value="todos">Todas (sem apagadas)</option>
       <option value="novo">Novas</option>
       <option value="pronto">Mensagem pronta</option>
       <option value="enviado">Enviadas</option>
       <option value="respondeu">Responderam</option>
-      <option value="descartado">Descartadas</option>
+      <option value="descartado">Apagadas</option>
     </select>
     <select id="f-tipo"><option value="">Todos os tipos</option></select>
     <select id="f-dim">
@@ -92,6 +93,7 @@ tr.linha.ativa td{background:#E3F6FA}
     </select>
     <button id="b-nova" class="prim">+ Nova lead</button>
     <button id="b-enriquecer" disabled>Enriquecer selecionadas</button>
+    <button id="b-apagar-sel" class="perigo" disabled>Apagar selecionadas</button>
     <button id="b-atualizar">Atualizar</button>
     <span id="progresso"></span>
   </div>
@@ -106,7 +108,7 @@ tr.linha.ativa td{background:#E3F6FA}
       <div><label for="f-dimensao">Dimensão</label>
         <select id="f-dimensao" data-campo="dimensao"><option value=""></option><option>1 a 9</option><option>10 a 20</option><option>20 a 50</option><option>50+</option></select></div>
       <div><label for="f-estado">Estado</label>
-        <select id="f-estado" data-campo="estado"><option value="novo">Novo</option><option value="pronto">Mensagem pronta</option><option value="enviado">Enviado</option><option value="respondeu">Respondeu</option><option value="descartado">Descartado</option></select></div>
+        <select id="f-estado" data-campo="estado"><option value="novo">Novo</option><option value="pronto">Mensagem pronta</option><option value="enviado">Enviado</option><option value="respondeu">Respondeu</option><option value="descartado">Apagada</option></select></div>
     </div>
     <label for="f-site">Site</label><input id="f-site" data-campo="site" placeholder="https://">
     <div class="duas">
@@ -127,6 +129,7 @@ tr.linha.ativa td{background:#E3F6FA}
   <div class="acoes">
     <button id="b-copiar" class="escuro">Copiar email</button>
     <button id="b-enviado">Marcar como enviado</button>
+    <button id="b-apagar" class="perigo">Apagar</button>
     <span id="guardado"></span>
   </div>
 </aside>
@@ -149,7 +152,7 @@ tr.linha.ativa td{background:#E3F6FA}
 
 <script>
 const EXT_ID = new URLSearchParams(location.search).get('ext') || 'himemhccbpfjmohiipnlfhnfkpghlkpm';
-const ESTADOS = {novo:'Novo',pronto:'Mensagem pronta',enviado:'Enviado',respondeu:'Respondeu',descartado:'Descartado'};
+const ESTADOS = {novo:'Novo',pronto:'Mensagem pronta',enviado:'Enviado',respondeu:'Respondeu',descartado:'Apagada'};
 let leads = [], atual = null, selecao = new Set(), ligado = false, aEditar = false;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -193,7 +196,8 @@ function filtradas() {
   const q = $('pesquisa').value.trim().toLowerCase(), fe = $('f-estado-filtro').value, ft = $('f-tipo').value, fd = $('f-dim').value;
   return leads.filter((l) => {
     if (fe === 'por-contactar') { if (l.estado !== 'novo' && l.estado !== 'pronto') return false; }
-    else if (fe !== 'todos' && l.estado !== fe) return false;
+    else if (fe === 'todos') { if (l.estado === 'descartado') return false; }
+    else if (l.estado !== fe) return false;
     if (ft && l.segmento !== ft) return false;
     if (fd === '?' && l.dimensao) return false;
     if (fd && fd !== '?' && l.dimensao !== fd) return false;
@@ -222,7 +226,7 @@ function desenhar() {
       <td class="col-sinal">${l.sinais ? esc(l.sinais.slice(0, 90)) : falta('sem sinal')}</td>
       <td class="col-oferta">${l.oferta ? esc(l.oferta) : falta('por definir')}</td>
       <td><span class="pill ${l.estado}">${ESTADOS[l.estado] || l.estado}</span></td></tr>`).join('') + '</tbody></table>';
-  $('b-enriquecer').disabled = !selecao.size;
+  $('b-enriquecer').disabled = !selecao.size; $('b-apagar-sel').disabled = !selecao.size;
 }
 
 function preencherPainel(l) {
@@ -231,6 +235,7 @@ function preencherPainel(l) {
   const extra = [l.segmento && 'Tipo: ' + l.segmento, l.nipc && 'NIPC ' + l.nipc, l.objeto && 'Objeto: ' + l.objeto.slice(0, 160), l.origemDados && 'Como foi obtido: ' + l.origemDados].filter(Boolean);
   $('p-extra').textContent = extra.join(' · ');
   $('guardado').textContent = '';
+  $('b-apagar').textContent = l.estado === 'descartado' ? 'Recuperar' : 'Apagar';
 }
 function abrir(id) { atual = id; const l = leads.find((x) => x.id === id); if (!l) return; preencherPainel(l); $('painel').classList.add('aberto'); desenhar(); }
 function fechar() { $('painel').classList.remove('aberto'); atual = null; desenhar(); }
@@ -255,7 +260,7 @@ document.querySelectorAll('#painel [data-campo]').forEach((el) => {
 });
 $('lista').addEventListener('click', (ev) => {
   if (ev.target.id === 'todas') { filtradas().forEach((l) => ev.target.checked ? selecao.add(l.id) : selecao.delete(l.id)); desenhar(); return; }
-  if (ev.target.classList.contains('sel')) { ev.target.checked ? selecao.add(ev.target.dataset.id) : selecao.delete(ev.target.dataset.id); $('b-enriquecer').disabled = !selecao.size; return; }
+  if (ev.target.classList.contains('sel')) { ev.target.checked ? selecao.add(ev.target.dataset.id) : selecao.delete(ev.target.dataset.id); $('b-enriquecer').disabled = !selecao.size; $('b-apagar-sel').disabled = !selecao.size; return; }
   if (ev.target.closest('a')) return;
   const tr = ev.target.closest('tr.linha'); if (tr) abrir(tr.dataset.id);
 });
@@ -285,6 +290,33 @@ $('b-enriquecer').onclick = async () => {
   if (selecao.size > 30 && !confirm('Mais de 30 empresas pode levar o Google a pedir verificação. Continuar?')) return;
   try { await pedir({ tipo: 'ENRIQUECER', ids: [...selecao] }); $('progresso').textContent = 'A enriquecer ' + selecao.size + ' empresas no Chrome...'; selecao.clear(); desenhar(); }
   catch (e) { aviso('Erro: ' + e.message); }
+};
+async function mudarEstado(ids, estado) {
+  let ok = 0;
+  for (const id of ids) {
+    try { const r = await pedir({ tipo: 'ATUALIZAR', id, campos: { estado } }); const i = leads.findIndex((x) => x.id === id); if (i >= 0) leads[i] = r.lead; ok++; } catch (e) {}
+  }
+  return ok;
+}
+let ultimoApagado = [];
+function avisoDesfazer(t) {
+  const a = $('aviso'); a.innerHTML = esc(t) + ' <button id="b-desfazer" style="margin-left:8px">Desfazer</button>'; a.style.display = 'block';
+  clearTimeout(a._t); a._t = setTimeout(() => a.style.display = 'none', 6000);
+  $('b-desfazer').onclick = async () => { const ids = ultimoApagado.map((x) => x.id);
+    for (const x of ultimoApagado) { try { const r = await pedir({ tipo: 'ATUALIZAR', id: x.id, campos: { estado: x.estado } }); const i = leads.findIndex((y) => y.id === x.id); if (i >= 0) leads[i] = r.lead; } catch (e) {} }
+    a.style.display = 'none'; aviso(ids.length === 1 ? 'Empresa recuperada' : ids.length + ' empresas recuperadas'); desenhar(); };
+}
+$('b-apagar').onclick = async () => {
+  const l = leads.find((x) => x.id === atual); if (!l) return;
+  if (l.estado === 'descartado') { const v = l.mensagem ? 'pronto' : 'novo'; $('f-estado').value = v; agendar('estado', v); aviso('Empresa recuperada'); return; }
+  ultimoApagado = [{ id: l.id, estado: l.estado }];
+  await mudarEstado([l.id], 'descartado'); fechar(); avisoDesfazer(l.nome + ' apagada.');
+};
+$('b-apagar-sel').onclick = async () => {
+  const ids = [...selecao]; if (!ids.length) return;
+  if (!confirm('Apagar ' + ids.length + ' empresa(s)? Ficam no filtro "Apagadas" e podes recuperá-las.')) return;
+  ultimoApagado = ids.map((id) => { const l = leads.find((x) => x.id === id); return { id, estado: l ? l.estado : 'novo' }; });
+  const ok = await mudarEstado(ids, 'descartado'); selecao.clear(); desenhar(); avisoDesfazer(ok + ' empresa(s) apagada(s).');
 };
 carregar();
 setInterval(() => { if (!aEditar && document.visibilityState === 'visible') carregar(); }, 15000);
