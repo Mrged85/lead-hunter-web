@@ -34,6 +34,8 @@ td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
 tr.linha{cursor:pointer}
 tr.linha:hover td{background:#F3F8FC}
 tr.linha.ativa td{background:#E3F6FA}
+tr.linha.contactada td{background:#FFFBEF}
+tr.linha.contactada .nome::after{content:' ✓ contactada';color:#7A5600;font-size:11px;font-weight:600}
 .nome{font-weight:600}
 .sub{color:var(--muted);font-size:12px;margin-top:2px}
 .sub a{color:var(--tcyan)}
@@ -75,7 +77,7 @@ a.btn.prim{background:var(--cyan);border-color:var(--cyan)}
   <div class="stats">
     <div class="stat" data-filtro="por-contactar"><b id="s-por">0</b>Por contactar</div>
     <div class="stat" data-filtro="pronto"><b id="s-pronto">0</b>Prontas</div>
-    <div class="stat" data-filtro="enviado"><b id="s-env">0</b>Enviadas</div>
+    <div class="stat" data-filtro="enviado"><b id="s-env">0</b>Já contactadas</div>
     <div class="stat" data-filtro="respondeu"><b id="s-resp">0</b>Responderam</div>
   </div>
 </header>
@@ -83,11 +85,11 @@ a.btn.prim{background:var(--cyan);border-color:var(--cyan)}
   <div class="barra">
     <input id="pesquisa" placeholder="Procurar empresa, decisor, concelho...">
     <select id="f-estado-filtro">
+      <option value="todos" selected>Todas</option>
       <option value="por-contactar">Por contactar</option>
-      <option value="todos">Todas (sem apagadas)</option>
       <option value="novo">Novas</option>
       <option value="pronto">Mensagem pronta</option>
-      <option value="enviado">Enviadas</option>
+      <option value="enviado">Já contactadas</option>
       <option value="respondeu">Responderam</option>
       <option value="descartado">Apagadas</option>
     </select>
@@ -179,7 +181,7 @@ function escreverEmail(l) {
   };
 }
 const EXT_ID = new URLSearchParams(location.search).get('ext') || 'himemhccbpfjmohiipnlfhnfkpghlkpm';
-const ESTADOS = {novo:'Novo',pronto:'Mensagem pronta',enviado:'Enviado',respondeu:'Respondeu',descartado:'Apagada'};
+const ESTADOS = {novo:'Por contactar',pronto:'Mensagem pronta',enviado:'Email enviado',respondeu:'Respondeu',descartado:'Apagada'};
 let leads = [], atual = null, selecao = new Set(), ligado = false, aEditar = false;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,7 +235,7 @@ function filtradas() {
     if (fc === 'tel' && (l.email || !l.telefone)) return false;
     if (q && ![l.nome, l.decisor, l.concelho, l.email, l.sinais, l.oferta].join(' ').toLowerCase().includes(q)) return false;
     return true;
-  }).sort((a, b) => ({pronto:0,novo:1,respondeu:2,enviado:3,descartado:4}[a.estado] - {pronto:0,novo:1,respondeu:2,enviado:3,descartado:4}[b.estado]) || (prioridade(a) || 'Z').localeCompare(prioridade(b) || 'Z') || (b.email ? 1 : 0) - (a.email ? 1 : 0));
+  }).sort((a, b) => ({respondeu:0,enviado:1,pronto:2,novo:3,descartado:4}[a.estado] - {respondeu:0,enviado:1,pronto:2,novo:3,descartado:4}[b.estado]) || (prioridade(a) || 'Z').localeCompare(prioridade(b) || 'Z') || (b.email ? 1 : 0) - (a.email ? 1 : 0));
 }
 
 function falta(t) { return `<span class="falta">${t}</span>`; }
@@ -248,7 +250,7 @@ function desenhar() {
   if (!itens.length) { $('lista').innerHTML = '<div class="vazio">Nenhuma lead com estes filtros.</div>'; return; }
   let site = (u) => { try { return new URL(u.startsWith('http') ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
   $('lista').innerHTML = `<table><thead><tr><th style="width:28px"><input type="checkbox" id="todas" aria-label="Selecionar todas"></th><th>Empresa</th><th class="col-nicho">Nicho</th><th>Contacto</th><th>Prior.</th><th>Estado</th></tr></thead><tbody>` +
-    itens.map((l) => `<tr class="linha ${l.id === atual ? 'ativa' : ''}" data-id="${l.id}">
+    itens.map((l) => `<tr class="linha ${l.id === atual ? 'ativa' : ''} ${l.estado === 'enviado' || l.estado === 'respondeu' ? 'contactada' : ''}" data-id="${l.id}">
       <td><input type="checkbox" class="sel" data-id="${l.id}" ${selecao.has(l.id) ? 'checked' : ''} aria-label="Selecionar ${esc(l.nome)}"></td>
       <td><div class="nome">${esc(l.nome)}</div><div class="sub">${esc(l.concelho || '')}${l.site ? ` · <a href="${esc(l.site.startsWith('http') ? l.site : 'https://' + l.site)}" target="_blank" rel="noopener">${esc(site(l.site))}</a>` : ''}</div></td>
       <td class="col-nicho">${l.segmento ? esc(l.segmento) : falta('sem nicho')}</td>
