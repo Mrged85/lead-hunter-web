@@ -208,8 +208,8 @@ async function carregar() {
   } catch (e) {
     ligado = false;
     $('ligacao').className = 'erro';
-    $('ligacao').textContent = e.message === 'sem-extensao' ? 'Abre esta página no Chrome com o Lead Hunter instalado' : 'Sem ligação à extensão (versão 11.3 instalada?)';
-    $('lista').innerHTML = '<div class="vazio">Não consegui falar com o Lead Hunter.<br>Confirma que a extensão está ligada no Chrome, na versão 11.3, e carrega em Atualizar.</div>';
+    $('ligacao').textContent = e.message === 'sem-extensao' ? 'Abre esta página no Chrome com o Lead Hunter instalado' : 'Sem ligação à extensão (versão 11.4 instalada?)';
+    $('lista').innerHTML = '<div class="vazio">Não consegui falar com o Lead Hunter.<br>Confirma que a extensão está ligada no Chrome, na versão 11.4, e carrega em Atualizar.</div>';
   }
 }
 
@@ -353,7 +353,7 @@ $('ficheiro').onchange = async (ev) => {
     for (const n of novas) {
       const l = mapa.get(norm(n.nome)); if (!l) continue;
       const campos = {};
-      for (const c of CAMPOS_BASE.concat(extrasOk ? CAMPOS_EXTRA : [])) if (n[c] !== undefined && n[c] !== '' && !l[c]) campos[c] = n[c];
+      for (const c of CAMPOS_BASE.concat(extrasOk ? CAMPOS_EXTRA : [])) if (n[c] !== undefined && n[c] !== '' && (!l[c] || (c === 'segmento' && !l.segmentoFixo))) campos[c] = n[c];
       if (n.estado === 'enviado' && (l.estado === 'novo' || l.estado === 'pronto')) campos.estado = 'enviado';
       if (Object.keys(campos).length) {
         try { await pedir({ tipo: 'ATUALIZAR', id: l.id, campos }); }
