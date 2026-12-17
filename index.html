@@ -60,7 +60,12 @@ button.perigo{color:#8A2B20;border-color:#E3C2BD}button.perigo:hover:not(:disabl
 #modal h3{margin:0 0 8px}
 #aviso{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:8px;display:none;z-index:30}
 #progresso{font-size:12px;color:var(--muted)}
-@media (max-width:800px){.col-sinal,.col-oferta{display:none}}
+.pri{display:inline-block;font-size:11px;font-weight:800;width:22px;text-align:center;border-radius:6px;padding:2px 0}.pri.A{background:#DDF5EA;color:#0F6B46}.pri.B{background:#FFF3D6;color:#7A5600}
+.ajuda{background:#fff;border:1px solid var(--line);border-left:4px solid var(--cyan);border-radius:10px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.5}
+.ajuda b{color:var(--tcyan)}
+a.btn{display:inline-block;font-weight:600;border-radius:8px;padding:8px 14px;border:1px solid var(--line);color:var(--navy);text-decoration:none;background:#fff}
+a.btn.prim{background:var(--cyan);border-color:var(--cyan)}
+@media (max-width:800px){.col-nicho{display:none}}
 </style>
 </head>
 <body>
@@ -86,17 +91,21 @@ button.perigo{color:#8A2B20;border-color:#E3C2BD}button.perigo:hover:not(:disabl
       <option value="respondeu">Responderam</option>
       <option value="descartado">Apagadas</option>
     </select>
-    <select id="f-tipo"><option value="">Todos os tipos</option></select>
-    <select id="f-dim">
-      <option value="">Qualquer dimensão</option>
-      <option>1 a 9</option><option>10 a 20</option><option>20 a 50</option><option>50+</option><option value="?">Sem dimensão</option>
+    <select id="f-tipo"><option value="">Todos os nichos</option></select>
+    <select id="f-zona"><option value="">Todas as zonas</option></select>
+    <select id="f-contacto">
+      <option value="">Com ou sem email</option><option value="email">Só com email</option><option value="tel">Só telefone</option>
     </select>
     <button id="b-nova" class="prim">+ Nova lead</button>
+    <button id="b-importar" class="escuro">Importar ficheiro</button>
+    <button id="b-exportar">Exportar cópia</button>
     <button id="b-enriquecer" disabled>Enriquecer selecionadas</button>
     <button id="b-apagar-sel" class="perigo" disabled>Apagar selecionadas</button>
     <button id="b-atualizar">Atualizar</button>
+    <input type="file" id="ficheiro" accept=".json,application/json" hidden>
     <span id="progresso"></span>
   </div>
+  <div class="ajuda" id="ajuda"><b>Como usar:</b> 1) Escolhe uma empresa da lista (as de prioridade <span class="pri A">A</span> aparecem primeiro). 2) Na ficha, carrega em <b>Escrever email</b> e troca a frase entre [ ] por uma tua sobre a empresa. 3) Carrega em <b>Abrir no email</b>, revê e envia tu. 4) Carrega em <b>Marcar como enviado</b>. Sem email? Usa <b>Ligar</b>. Todos os meses, junta as empresas novas em <b>Importar ficheiro</b>. <a href="#" id="esconder-ajuda">Esconder</a></div>
   <div id="lista"></div>
 </main>
 
@@ -119,14 +128,18 @@ button.perigo{color:#8A2B20;border-color:#E3C2BD}button.perigo:hover:not(:disabl
       <div><label for="f-email">Email</label><input id="f-email" data-campo="email" type="email"></div>
       <div><label for="f-telefone">Telefone</label><input id="f-telefone" data-campo="telefone"></div>
     </div>
-    <label for="f-sinais">Sinal para a abertura</label><textarea id="f-sinais" data-campo="sinais" placeholder="Está a recrutar, mudou de CEO, abriu escritório..."></textarea>
+    <label for="f-sinais">O que sei sobre a empresa</label><textarea id="f-sinais" data-campo="sinais" placeholder="Ex.: está a recrutar, abriu escritório novo, tem 20 anos..."></textarea>
     <label for="f-oferta">Oferta a apresentar</label><input id="f-oferta" data-campo="oferta" list="ofertas">
+    <div class="duas"><div><label for="f-segmento">Nicho</label><input id="f-segmento" data-campo="segmento"></div><div><label for="f-concelho">Zona</label><input id="f-concelho" data-campo="concelho"></div></div>
+    <div style="margin-top:12px"><button id="b-escrever" class="prim" type="button">Escrever email</button></div>
     <label for="f-assunto">Assunto do email</label><input id="f-assunto" data-campo="assunto">
     <label for="f-mensagem">Mensagem</label><textarea id="f-mensagem" data-campo="mensagem"></textarea>
     <label for="f-notas">Notas</label><textarea id="f-notas" data-campo="notas"></textarea>
     <p class="sub" id="p-extra"></p>
   </div>
   <div class="acoes">
+    <a id="b-mail" class="btn prim" href="#">Abrir no email</a>
+    <a id="b-ligar" class="btn" href="#">Ligar</a>
     <button id="b-copiar" class="escuro">Copiar email</button>
     <button id="b-enviado">Marcar como enviado</button>
     <button id="b-apagar" class="perigo">Apagar</button>
@@ -151,6 +164,20 @@ button.perigo{color:#8A2B20;border-color:#E3C2BD}button.perigo:hover:not(:disabl
 <datalist id="ofertas"><option>Saúde Grupo</option><option>Saúde Grupo + Vida Grupo</option><option>Saúde Grupo + familiares</option><option>Vida homem-chave (Vida Pleno)</option><option>Saúde e Vida para o sócio</option></datalist>
 
 <script>
+const FRENTES = {
+  'TI e dados': ['empresas de informática', 'um benefício que ajuda a atrair e a segurar boas pessoas numa área em que toda a gente anda a contratar'],
+  'Contabilidade': ['gabinetes de contabilidade', 'um benefício que a equipa valoriza e que ajuda a mantê-la'],
+  'Marketing': ['agências', 'um benefício que ajuda a atrair e a segurar boas pessoas'],
+  'Arquitetura e engenharia': ['gabinetes de arquitetura e engenharia', 'um benefício que ajuda a atrair e a segurar boas pessoas'],
+};
+function nomeCurto(n) { return String(n || '').replace(/\s+[-–|(].*$/, '').replace(/,.*$/, '').replace(/\s+(Lda\.?|S\.?A\.?|Unipessoal)$/i, '').trim() || n; }
+function escreverEmail(l) {
+  const [quem, beneficio] = FRENTES[l.segmento] || ['PME', 'um benefício que as pessoas valorizam e que ajuda a mantê-las'];
+  return {
+    assunto: 'Seguros para a equipa e os sócios da ' + nomeCurto(l.nome),
+    mensagem: 'Olá,\n\nChamo-me Gonçalo Ramos e sou agente da Real Vida Seguros.\n\n[Escreve aqui uma frase tua sobre a empresa: algo que viste no site, no Google ou no LinkedIn.]\n\nTrabalho com ' + quem + ' em duas frentes:\n• Para a equipa: seguros de saúde e de vida, ' + beneficio + '.\n• Para os sócios: seguros de vida que protegem a empresa e as famílias se faltar alguém-chave.\n\nSe não quiserem receber mais emails meus, basta responder "não".'
+  };
+}
 const EXT_ID = new URLSearchParams(location.search).get('ext') || 'himemhccbpfjmohiipnlfhnfkpghlkpm';
 const ESTADOS = {novo:'Novo',pronto:'Mensagem pronta',enviado:'Enviado',respondeu:'Respondeu',descartado:'Apagada'};
 let leads = [], atual = null, selecao = new Set(), ligado = false, aEditar = false;
@@ -186,24 +213,27 @@ async function carregar() {
   }
 }
 
-function preencherTipos() {
-  const s = $('f-tipo'), v = s.value;
-  const tipos = [...new Set(leads.map((l) => l.segmento).filter(Boolean))].sort();
-  s.innerHTML = '<option value="">Todos os tipos</option>' + tipos.map((t) => `<option ${t === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
+function opcoes(id, campo, vazio) {
+  const s = $(id), v = s.value;
+  const tipos = [...new Set(leads.map((l) => l[campo]).filter(Boolean))].sort();
+  s.innerHTML = `<option value="">${vazio}</option>` + tipos.map((t) => `<option ${t === v ? 'selected' : ''}>${esc(t)}</option>`).join('');
 }
+function preencherTipos() { opcoes('f-tipo', 'segmento', 'Todos os nichos'); opcoes('f-zona', 'concelho', 'Todas as zonas'); }
+function prioridade(l) { if (l.prioridade) return l.prioridade; const m = /Prioridade ([AB])/.exec(l.notas || ''); return m ? m[1] : ''; }
 
 function filtradas() {
-  const q = $('pesquisa').value.trim().toLowerCase(), fe = $('f-estado-filtro').value, ft = $('f-tipo').value, fd = $('f-dim').value;
+  const q = $('pesquisa').value.trim().toLowerCase(), fe = $('f-estado-filtro').value, ft = $('f-tipo').value, fz = $('f-zona').value, fc = $('f-contacto').value;
   return leads.filter((l) => {
     if (fe === 'por-contactar') { if (l.estado !== 'novo' && l.estado !== 'pronto') return false; }
     else if (fe === 'todos') { if (l.estado === 'descartado') return false; }
     else if (l.estado !== fe) return false;
     if (ft && l.segmento !== ft) return false;
-    if (fd === '?' && l.dimensao) return false;
-    if (fd && fd !== '?' && l.dimensao !== fd) return false;
+    if (fz && l.concelho !== fz) return false;
+    if (fc === 'email' && !l.email) return false;
+    if (fc === 'tel' && (l.email || !l.telefone)) return false;
     if (q && ![l.nome, l.decisor, l.concelho, l.email, l.sinais, l.oferta].join(' ').toLowerCase().includes(q)) return false;
     return true;
-  }).sort((a, b) => ({pronto:0,novo:1,respondeu:2,enviado:3,descartado:4}[a.estado] - {pronto:0,novo:1,respondeu:2,enviado:3,descartado:4}[b.estado]) || (b.qualidade || 0) - (a.qualidade || 0));
+  }).sort((a, b) => ({pronto:0,novo:1,respondeu:2,enviado:3,descartado:4}[a.estado] - {pronto:0,novo:1,respondeu:2,enviado:3,descartado:4}[b.estado]) || (prioridade(a) || 'Z').localeCompare(prioridade(b) || 'Z') || (b.email ? 1 : 0) - (a.email ? 1 : 0));
 }
 
 function falta(t) { return `<span class="falta">${t}</span>`; }
@@ -217,14 +247,13 @@ function desenhar() {
   const itens = filtradas();
   if (!itens.length) { $('lista').innerHTML = '<div class="vazio">Nenhuma lead com estes filtros.</div>'; return; }
   let site = (u) => { try { return new URL(u.startsWith('http') ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
-  $('lista').innerHTML = `<table><thead><tr><th style="width:28px"><input type="checkbox" id="todas" aria-label="Selecionar todas"></th><th>Empresa</th><th>Dimensão</th><th>Decisor e canal</th><th class="col-sinal">Sinal</th><th class="col-oferta">Oferta</th><th>Estado</th></tr></thead><tbody>` +
+  $('lista').innerHTML = `<table><thead><tr><th style="width:28px"><input type="checkbox" id="todas" aria-label="Selecionar todas"></th><th>Empresa</th><th class="col-nicho">Nicho</th><th>Contacto</th><th>Prior.</th><th>Estado</th></tr></thead><tbody>` +
     itens.map((l) => `<tr class="linha ${l.id === atual ? 'ativa' : ''}" data-id="${l.id}">
       <td><input type="checkbox" class="sel" data-id="${l.id}" ${selecao.has(l.id) ? 'checked' : ''} aria-label="Selecionar ${esc(l.nome)}"></td>
       <td><div class="nome">${esc(l.nome)}</div><div class="sub">${esc(l.concelho || '')}${l.site ? ` · <a href="${esc(l.site.startsWith('http') ? l.site : 'https://' + l.site)}" target="_blank" rel="noopener">${esc(site(l.site))}</a>` : ''}</div></td>
-      <td>${l.dimensao ? esc(l.dimensao) : falta('por ver')}</td>
-      <td>${l.decisor ? esc(l.decisor) : falta('por encontrar')}<div class="sub">${esc(l.canal || l.email || l.telefone || '')}</div></td>
-      <td class="col-sinal">${l.sinais ? esc(l.sinais.slice(0, 90)) : falta('sem sinal')}</td>
-      <td class="col-oferta">${l.oferta ? esc(l.oferta) : falta('por definir')}</td>
+      <td class="col-nicho">${l.segmento ? esc(l.segmento) : falta('sem nicho')}</td>
+      <td>${l.email ? esc(l.email) : falta('sem email')}<div class="sub">${esc(l.telefone || '')}${l.decisor ? ' · ' + esc(l.decisor) : ''}</div></td>
+      <td>${prioridade(l) ? `<span class="pri ${prioridade(l)}">${prioridade(l)}</span>` : ''}</td>
       <td><span class="pill ${l.estado}">${ESTADOS[l.estado] || l.estado}</span></td></tr>`).join('') + '</tbody></table>';
   $('b-enriquecer').disabled = !selecao.size; $('b-apagar-sel').disabled = !selecao.size;
 }
@@ -236,6 +265,14 @@ function preencherPainel(l) {
   $('p-extra').textContent = extra.join(' · ');
   $('guardado').textContent = '';
   $('b-apagar').textContent = l.estado === 'descartado' ? 'Recuperar' : 'Apagar';
+  atualizarLinks(l);
+}
+function atualizarLinks(l) {
+  const m = $('b-mail'), t = $('b-ligar');
+  m.style.display = l.email ? '' : 'none';
+  m.href = 'mailto:' + encodeURIComponent(l.email || '') + '?subject=' + encodeURIComponent($('f-assunto').value || '') + '&body=' + encodeURIComponent($('f-mensagem').value || '');
+  t.style.display = l.telefone ? '' : 'none';
+  t.href = 'tel:' + String(l.telefone || '').replace(/[^+\d]/g, '');
 }
 function abrir(id) { atual = id; const l = leads.find((x) => x.id === id); if (!l) return; preencherPainel(l); $('painel').classList.add('aberto'); desenhar(); }
 function fechar() { $('painel').classList.remove('aberto'); atual = null; desenhar(); }
@@ -266,7 +303,7 @@ $('lista').addEventListener('click', (ev) => {
 });
 $('b-fechar').onclick = fechar;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { fechar(); $('modal').classList.remove('aberto'); } });
-['pesquisa', 'f-estado-filtro', 'f-tipo', 'f-dim'].forEach((id) => $(id).addEventListener('input', desenhar));
+['pesquisa', 'f-estado-filtro', 'f-tipo', 'f-zona', 'f-contacto'].forEach((id) => $(id).addEventListener('input', desenhar));
 document.querySelectorAll('.stat').forEach((s) => s.onclick = () => { $('f-estado-filtro').value = s.dataset.filtro; desenhar(); });
 $('b-atualizar').onclick = carregar;
 $('b-copiar').onclick = async () => {
@@ -274,6 +311,58 @@ $('b-copiar').onclick = async () => {
   const t = (l.assunto ? 'Assunto: ' + l.assunto + '\n\n' : '') + (l.mensagem || '');
   if (!t.trim()) { aviso('Esta lead ainda não tem mensagem'); return; }
   try { await navigator.clipboard.writeText(t); aviso('Email copiado'); } catch (e) { aviso('Não consegui copiar'); }
+};
+$('b-escrever').onclick = () => {
+  const l = leads.find((x) => x.id === atual); if (!l) return;
+  if ($('f-mensagem').value.trim() && !confirm('Já há uma mensagem. Substituir pelo modelo?')) return;
+  const e = escreverEmail(l);
+  $('f-assunto').value = e.assunto; $('f-mensagem').value = e.mensagem;
+  agendar('assunto', e.assunto); agendar('mensagem', e.mensagem);
+  if (l.estado === 'novo') { $('f-estado').value = 'pronto'; agendar('estado', 'pronto'); }
+  atualizarLinks(l); const t = $('f-mensagem'), i = t.value.indexOf('['); t.focus(); if (i >= 0) t.setSelectionRange(i, t.value.indexOf(']') + 1); aviso('Modelo escrito: troca a frase entre [ ] por uma tua');
+};
+['f-assunto', 'f-mensagem'].forEach((id) => $(id).addEventListener('input', () => { const l = leads.find((x) => x.id === atual); if (l) atualizarLinks(l); }));
+$('b-mail').addEventListener('click', (e) => { if ($('f-mensagem').value.includes('[Escreve aqui')) { e.preventDefault(); aviso('Primeiro troca a frase entre [ ] por uma tua'); } });
+$('esconder-ajuda').onclick = (e) => { e.preventDefault(); $('ajuda').style.display = 'none'; try { localStorage.setItem('lh-ajuda', '0'); } catch (x) {} };
+try { if (localStorage.getItem('lh-ajuda') === '0') $('ajuda').style.display = 'none'; } catch (x) {}
+$('b-exportar').onclick = () => {
+  const b = new Blob([JSON.stringify({ formato: 'lead-hunter-import', versao: 1, criado: new Date().toISOString().slice(0, 10), leads }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'lead-hunter-copia-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+};
+const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const CAMPOS_BASE = ['site', 'concelho', 'segmento', 'email', 'telefone', 'canal', 'oferta', 'notas', 'sinais', 'assunto', 'mensagem', 'origemDados'];
+const CAMPOS_EXTRA = ['prioridade', 'enviadoEm'];
+$('b-importar').onclick = () => $('ficheiro').click();
+$('ficheiro').onchange = async (ev) => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  let novas;
+  try { const j = JSON.parse(await f.text()); novas = Array.isArray(j) ? j : j.leads; if (!Array.isArray(novas)) throw 0; }
+  catch (e) { aviso('Este ficheiro não é um ficheiro de leads'); return; }
+  const existe = new Map(leads.map((l) => [norm(l.nome), l]));
+  const porCriar = novas.filter((n) => n.nome && !existe.has(norm(n.nome)));
+  if (!confirm(`Importar ${novas.length} empresas?\n\n${porCriar.length} são novas e ${novas.length - porCriar.length} já existem (nessas só preencho o que estiver vazio).`)) return;
+  const prog = $('progresso'); aEditar = true;
+  try {
+    for (let i = 0; i < porCriar.length; i += 25) {
+      prog.textContent = `A criar empresas... ${i}/${porCriar.length}`;
+      await pedir({ tipo: 'ADICIONAR', fonte: 'importacao', leads: porCriar.slice(i, i + 25).map((n) => ({ nome: n.nome, site: n.site, concelho: n.concelho, email: n.email, telefone: n.telefone, segmento: n.segmento })) });
+    }
+    const r = await pedir({ tipo: 'LISTAR' }); leads = r.leads || [];
+    const mapa = new Map(leads.map((l) => [norm(l.nome), l]));
+    let feitas = 0, extrasOk = true;
+    for (const n of novas) {
+      const l = mapa.get(norm(n.nome)); if (!l) continue;
+      const campos = {};
+      for (const c of CAMPOS_BASE.concat(extrasOk ? CAMPOS_EXTRA : [])) if (n[c] !== undefined && n[c] !== '' && !l[c]) campos[c] = n[c];
+      if (n.estado === 'enviado' && (l.estado === 'novo' || l.estado === 'pronto')) campos.estado = 'enviado';
+      if (Object.keys(campos).length) {
+        try { await pedir({ tipo: 'ATUALIZAR', id: l.id, campos }); }
+        catch (e) { if (!extrasOk) throw e; extrasOk = false; CAMPOS_EXTRA.forEach((c) => delete campos[c]); await pedir({ tipo: 'ATUALIZAR', id: l.id, campos }); }
+      }
+      feitas++; if (feitas % 10 === 0) prog.textContent = `A preencher fichas... ${feitas}/${novas.length}`;
+    }
+    prog.textContent = ''; aEditar = false; aviso(`Importação feita: ${porCriar.length} novas, ${feitas} fichas atualizadas`); await carregar();
+  } catch (e) { prog.textContent = ''; aEditar = false; aviso('A importação parou: ' + e.message); await carregar(); }
 };
 $('b-enviado').onclick = () => { $('f-estado').value = 'enviado'; agendar('estado', 'enviado'); };
 $('b-nova').onclick = () => { ['n-nome', 'n-site', 'n-concelho'].forEach((i) => $(i).value = ''); $('modal').classList.add('aberto'); $('n-nome').focus(); };
